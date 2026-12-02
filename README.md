@@ -16,21 +16,22 @@ links inside guide pages, which the reader chooses to open.
 
 ## Building the data
 
-From the repository root:
+`data/` is generated from the guide content, which lives in the Wolf's Path app repository (private). With this
+repository checked out next to it as `wolfs-path-site`, run from the app repository's root:
 
 ```
-python3 tools/build_maps.py   # content/maps/region_maps.json -> app AtlasData.kt and web/data/maps.json
-python3 tools/build_web.py    # app/src/main/assets/content/{pack,choices,achievements}.json -> web/data/
+python3 tools/build_maps.py   # content/maps/region_maps.json -> app AtlasData.kt and ../wolfs-path-site/data/maps.json
+python3 tools/build_web.py    # app/src/main/assets/content/{pack,choices,achievements}.json -> ../wolfs-path-site/data/
 ```
 
-`build_web.py` copies the app's content pack as is and only checks that `web/data/maps.json` exists. Run it again
-whenever the content pack changes. When you change any file the site serves, bump `CACHE` in `sw.js` so returning
-readers pick up the new version.
+Set `WOLFS_PATH_SITE` to use a checkout somewhere else. `build_web.py` copies the app's content pack as is and only
+checks that `data/maps.json` exists. Run it again whenever the content pack changes. When you change any file the
+site serves, bump `CACHE` in `sw.js` so returning readers pick up the new version.
 
 ## Running it locally
 
 ```
-python3 -m http.server -d web 8000
+python3 -m http.server 8000
 ```
 
 Then open http://localhost:8000/. Opening `index.html` straight from disk does not work, because browsers block
@@ -38,8 +39,13 @@ module scripts and data files on `file://` pages.
 
 ## Hosting
 
-Not set up yet. The repository is private and nothing is published. Before hosting:
+Not set up yet: this repository is public, but no site is published from it. Before hosting (for example GitHub
+Pages from `main`):
 
 - The domain must not contain CD PROJEKT game or company names (CD PROJEKT RED's fan content guidelines).
 - Donations may be reasonable and optional; no paywalls.
 - Keep the footer disclaimer on every page and keep game art out.
+
+## Licence
+
+Apache License 2.0, © 2026 Sovereign Edge Inc. See LICENSE and NOTICE.
