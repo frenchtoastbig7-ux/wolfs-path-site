@@ -166,7 +166,8 @@ function entryRow(e, { showKind = false, hidden = false } = {}) {
   if (hidden) {
     return `<li class="row${done(e) ? " done" : ""}">${tick(e)}<button class="veil" data-reveal="${esc(e.id)}">Hidden to keep the story ahead a surprise. Tap to show.</button></li>`;
   }
-  return `<li class="row${done(e) ? " done" : ""}">${tick(e)}<a class="row-main" href="#/entry/${encodeURIComponent(e.id)}"><span class="row-title">${esc(e.title)}${missable}</span><span class="row-meta">${kind}${meta(e)}</span>${e.summary ? `<span class="row-sum">${esc(e.summary)}</span>` : ""}</a></li>`;
+  const sel = wide() && ui.open[ui.page] === e.id ? " sel" : "";
+  return `<li class="row${done(e) ? " done" : ""}${sel}">${tick(e)}<a class="row-main" href="#/entry/${encodeURIComponent(e.id)}"><span class="row-title">${esc(e.title)}${missable}</span><span class="row-meta">${kind}${meta(e)}</span>${e.summary ? `<span class="row-sum">${esc(e.summary)}</span>` : ""}</a></li>`;
 }
 
 function bar(doneCount, total) {
@@ -192,7 +193,27 @@ function regionRank(name) {
 // ---------- Views ----------
 
 const revealed = new Set();
-const ui = { tab: "SIDE", query: "", mapKinds: new Set(Object.keys(KINDS).filter((k) => k !== "REFERENCE")), hideTicked: false, pin: null };
+const ui = {
+  tab: "SIDE",
+  query: "",
+  mapKinds: new Set(Object.keys(KINDS).filter((k) => k !== "REFERENCE")),
+  hideTicked: false,
+  pin: null,
+  page: "now",
+  open: { story: null, explore: null }, // the guide page shown beside the list on a wide screen
+  group: null, // the group of choices shown on a wide screen
+};
+
+// On a wide screen the lists keep their place and the page you pick opens beside them.
+const wideQuery = window.matchMedia("(min-width: 1000px)");
+const wide = () => wideQuery.matches;
+
+function panes(listHtml, key) {
+  if (!wide()) return listHtml;
+  const id = ui.open[key];
+  const detail = id && data.byId.get(id) ? viewEntry(id, true) : '<p class="muted empty">Pick a page on the left to read it here.</p>';
+  return `<div class="panes"><div class="pane-list">${listHtml}</div><div class="pane-detail" id="detail">${detail}</div></div>`;
+}
 let mapView = null;
 
 function viewNow() {
@@ -229,7 +250,7 @@ function viewNow() {
         .join("")}</ul></section>`
     : `<section class="panel"><h2>Before you go on</h2><p class="muted">Nothing missable is known to lock in the next few quests.</p></section>`;
 
-  return `
+  return `<div class="cols"><div>
     <section class="panel hero">
       <p class="eyebrow">Next on the main story · ${esc(next.category)}</p>
       <h1><a href="#/entry/${encodeURIComponent(next.id)}">${esc(next.title)}</a></h1>
@@ -238,18 +259,21 @@ function viewNow() {
       <div class="actions"><a class="button" href="#/entry/${encodeURIComponent(next.id)}">Open the walkthrough</a>${tick(next, "Mark as done")}</div>
     </section>
     ${warningHtml}
+    </div><div>
     <section class="panel"><h2>While you are in ${esc(next.region || "the area")}</h2>${
       suggestions.length
         ? `<ul class="list">${suggestions.map((e) => entryRow(e, { showKind: true })).join("")}</ul>`
         : '<p class="muted">Nothing unticked nearby.</p>'
     }</section>
-    <section class="panel"><h2>Progress</h2><ul class="acts">${acts}</ul></section>`;
+    <section class="panel"><h2>Progress</h2><ul class="acts">${acts}</ul></section>
+    </div></div>`;
 }
 
 function viewStory() {
   const s = store.get();
   const next = nextMission();
   const nextIndex = next ? data.missions.indexOf(next) : Infinity;
+  if (wide() && !data.byId.get(ui.open.story) && next) ui.open.story = next.id;
   const groups = STORY_ORDER.map((category) => {
     const list = data.missions.filter((m) => m.category === category);
     if (!list.length) return "";
@@ -263,19 +287,25 @@ function viewStory() {
       .join("");
     return `<section class="panel"><h2 class="split"><span>${esc(category)}</span><span class="act-count">${n} of ${list.length}</span></h2>${bar(n, list.length)}<ul class="list">${rows}</ul></section>`;
   }).join("");
-  return `<h1 class="page-title">Story</h1>
+  return panes(
+    `<h1 class="page-title">Story</h1>
     <div class="toolbar"><label class="switch"><input type="checkbox" data-setting="hideAhead"${s.hideAhead ? " checked" : ""}> Hide the story ahead</label></div>
-    ${groups}`;
+    ${groups}`,
+    "story",
+  );
 }
 
 function viewExplore() {
   const tabs = EXPLORE_TABS.map(
     (k) => `<a role="tab" aria-selected="${ui.tab === k}" class="tab${ui.tab === k ? " on" : ""}" href="#/explore/${k.toLowerCase()}">${k === "ALL" ? "All" : esc(KINDS[k])}</a>`,
   ).join("");
-  return `<h1 class="page-title">Explore</h1>
+  return panes(
+    `<h1 class="page-title">Explore</h1>
     <div class="tabs" role="tablist">${tabs}</div>
     <div class="search"><input type="search" id="search" placeholder="Search titles and guide text" value="${esc(ui.query)}" aria-label="Search"></div>
-    <div id="results">${exploreResults()}</div>`;
+    <div id="results">${exploreResults()}</div>`,
+    "explore",
+  );
 }
 
 function exploreResults() {
@@ -300,7 +330,7 @@ function exploreResults() {
   );
 }
 
-function viewEntry(id) {
+function viewEntry(id, inPane = false) {
   const e = data.byId.get(id);
   if (!e) return `<section class="panel"><h1>Not found</h1><p>That page is not in this guide. <a href="#/explore">Back to Explore</a></p></section>`;
   const s = store.get();
@@ -329,7 +359,7 @@ function viewEntry(id) {
     ? `<aside class="note"><h2>Achievement</h2>${achievements.map((a) => `<p><strong>${esc(a.name)}.</strong> ${esc(a.requirement || "")}</p>`).join("")}</aside>`
     : "";
   return `<article class="entry">
-    <p class="crumbs"><a href="#/explore" data-back>Back</a> · <span>${esc(KINDS[e.kind] || e.kind)}</span></p>
+    <p class="crumbs">${inPane ? "" : '<a href="#/explore" data-back>Back</a> · '}<span>${esc(KINDS[e.kind] || e.kind)}</span>${inPane ? ` · <a href="#/entry/${encodeURIComponent(e.id)}" data-full>Open as its own page</a>` : ""}</p>
     <h1>${esc(e.title)}</h1>
     <p class="row-meta">${meta(e)}</p>
     <div class="actions">${tick(e, done(e) ? "Done" : "Mark as done")}</div>
@@ -347,13 +377,13 @@ function viewChoices() {
   const tally = ciriTally();
   const known = new Set(CHOICE_GROUPS.map((g) => g[0]));
   const grouped = groupBy(data.choices, (c) => (known.has((c.affects || [])[0]) ? c.affects[0] : "other"));
-  const html = CHOICE_GROUPS.map(([key, title]) => {
+  const sections = CHOICE_GROUPS.map(([key, title]) => {
     const list = grouped.get(key);
-    if (!list) return "";
-    if ((key === "hos_ending" && !s.hos) || (key === "baw_ending" && !s.baw)) return "";
+    if (!list) return null;
+    if ((key === "hos_ending" && !s.hos) || (key === "baw_ending" && !s.baw)) return null;
     const outlook =
       key === "ciri_ending"
-        ? `<div class="outlook"><p class="eyebrow">Ciri's outlook · ${tally.good} for, ${tally.bad} against, ${tally.open} to come</p><p>${esc(tally.outlook)}</p></div>`
+        ? `<details class="outlook"><summary>Spoiler: tap to reveal where your choices are leading</summary><p class="eyebrow">Outlook · ${tally.good} for, ${tally.bad} against, ${tally.open} to come</p><p>${esc(tally.outlook)}</p></details>`
         : "";
     const cards = list
       .map((c) => {
@@ -366,9 +396,17 @@ function viewChoices() {
         return `<li class="choice"><p class="row-meta">${questHtml}</p><p class="prompt">${esc(c.prompt)}</p><div class="chips">${chips}</div><details><summary>What each leads to (spoiler)</summary><ul>${outcomes}</ul></details></li>`;
       })
       .join("");
-    return `<section class="panel"><h2>${esc(title)}</h2>${outlook}<ul class="choices">${cards}</ul></section>`;
-  }).join("");
-  return `<h1 class="page-title">Choices</h1><p class="muted intro">Log what you picked. Tap a choice again to clear it. Outcomes stay hidden until you open them.</p>${html}`;
+    const logged = list.filter((c) => picks[c.id]).length;
+    return { key, title, logged, total: list.length, html: `<section class="panel"><h2>${esc(title)}</h2>${outlook}<ul class="choices">${cards}</ul></section>` };
+  }).filter(Boolean);
+  const head = `<h1 class="page-title">Choices</h1><p class="muted intro">Log what you picked. Tap a choice again to clear it. Outcomes stay hidden until you open them.</p>`;
+  if (!wide()) return head + sections.map((x) => x.html).join("");
+  if (!sections.some((x) => x.key === ui.group)) ui.group = sections[0] ? sections[0].key : null;
+  const nav = sections
+    .map((x) => `<button class="group${x.key === ui.group ? " on" : ""}" aria-pressed="${x.key === ui.group}" data-group="${esc(x.key)}"><span>${esc(x.title)}</span><span class="act-count">${x.logged} of ${x.total}</span></button>`)
+    .join("");
+  const shown = sections.find((x) => x.key === ui.group);
+  return `<div class="panes narrow"><div class="pane-list">${head}<nav class="groups" aria-label="Groups of choices">${nav}</nav></div><div class="pane-detail bare" id="detail">${shown ? shown.html : ""}</div></div>`;
 }
 
 function viewMaps() {
@@ -452,6 +490,7 @@ function viewRegionMap(mapId) {
     .join("");
   return `<p class="crumbs"><a href="#/maps">World map</a> · <span>${esc(map.title)}</span></p>
     <h1 class="page-title">${esc(map.title)}</h1>
+    <div class="map-cols"><div class="map-main">
     <div class="chips">${chips}</div>
     <div class="toolbar"><label class="switch"><input type="checkbox" id="hide-ticked"${ui.hideTicked ? " checked" : ""}> Hide ticked</label></div>
     <div class="map-frame"><div id="region-map" class="region-map"></div>
@@ -459,8 +498,10 @@ function viewRegionMap(mapId) {
       <div class="catchall" id="catchall"></div>
     </div>
     <p class="muted small">Drag to move. Pinch, use the buttons, or hold Ctrl and scroll to zoom. Pins sit at the town or landmark a page names, not the exact spot.</p>
+    </div><div class="map-side">
     <section class="panel" id="pin-panel"></section>
-    <section class="panel"><h2>Places on this map</h2><div id="place-list" class="place-list"></div></section>`;
+    <section class="panel"><h2>Places on this map</h2><div id="place-list" class="place-list"></div></section>
+    </div></div>`;
 }
 
 function mountRegionMap(mapId) {
@@ -487,7 +528,7 @@ function mountRegionMap(mapId) {
           .sort((a, b) => PIN_PRIORITY.indexOf(a.kind) - PIN_PRIORITY.indexOf(b.kind) || (a.level || 99) - (b.level || 99))
           .map((e) => entryRow(e, { showKind: true }))
           .join("")}</ul>`
-      : '<p class="muted">Tap a pin to see what the guide has there.</p>';
+      : '<p class="muted">Pick a pin to see what the guide has there.</p>';
   };
   const showPin = (id) => {
     ui.pin = id;
@@ -514,6 +555,7 @@ function viewSettings() {
   const picked = Object.keys(s.picks).length;
   return `<h1 class="page-title">Settings</h1>
     ${store.canSave() ? "" : '<p class="panel warn">This browser is blocking storage, so progress lasts only until the page closes. Export it before you leave.</p>'}
+    <div class="grid2">
     <section class="panel"><h2>Your build</h2><p class="muted">Guide pages show advice for this build. Hybrid shows all three.</p><div class="radios">${builds}</div></section>
     <section class="panel"><h2>Expansions</h2>
       <label class="switch"><input type="checkbox" data-setting="hos"${s.hos ? " checked" : ""}> Hearts of Stone</label>
@@ -524,7 +566,8 @@ function viewSettings() {
     <section class="panel"><h2>Progress</h2><p>${ticked} pages ticked, ${picked} choices logged. Progress is kept in this browser only.</p>
       <div class="actions"><button class="button" id="export">Export progress</button><label class="button ghost">Import progress<input type="file" id="import" accept="application/json,.json" hidden></label><button class="button danger" id="reset">Reset</button></div>
       <p class="muted" id="settings-msg" role="status"></p></section>
-    <section class="panel"><h2>About</h2><p>Wolf's Path is a free fan guide. Content version ${esc(data.version || "")}. No tracking, no accounts and no adverts. Links inside guide pages open the source sites in a new tab.</p></section>`;
+    <section class="panel"><h2>About</h2><p>Wolf's Path is a free fan guide. Content version ${esc(data.version || "")}. No tracking, no accounts and no adverts. Links inside guide pages open the source sites in a new tab.</p></section>
+    </div>`;
 }
 
 // ---------- Router ----------
@@ -534,6 +577,28 @@ let cleanup = null;
 let mapRefresh = null;
 let pinHandler = null;
 let lastRoute = "";
+let lastDetailsKey = "";
+
+/** The search box and the main-story meter in the top bar (shown on a wide screen). */
+function updateTop() {
+  const meter = document.getElementById("meter");
+  if (meter) {
+    const list = data.missions.filter(inPlay);
+    const n = list.filter(done).length;
+    meter.innerHTML = `<span>Main story · ${n} of ${list.length}</span>${bar(n, list.length)}`;
+  }
+  const box = document.getElementById("global-search");
+  if (box && document.activeElement !== box) box.value = ui.query;
+}
+
+function openInPane(id) {
+  ui.open[ui.page] = id;
+  const detail = document.getElementById("detail");
+  detail.innerHTML = viewEntry(id, true);
+  detail.scrollTop = 0;
+  view.querySelectorAll(".pane-list .row.sel").forEach((r) => r.classList.remove("sel"));
+  view.querySelector(`.pane-list a.row-main[href="#/entry/${encodeURIComponent(id)}"]`)?.closest(".row").classList.add("sel");
+}
 
 function parse() {
   const hash = decodeURIComponent(location.hash.replace(/^#\/?/, ""));
@@ -555,6 +620,7 @@ function render(keepScroll = false) {
     cleanup = null;
   }
   if (route !== lastRoute) ui.pin = null;
+  ui.page = page;
   let html;
   let title = "";
   switch (page) {
@@ -591,20 +657,27 @@ function render(keepScroll = false) {
       html = viewNow();
       title = "Now";
   }
-  // Keep the open spoiler sections open across re-renders on the Choices page.
-  const openDetails = keepScroll ? [...view.querySelectorAll("details[open]")].map((d) => d.closest("[data-index]")?.dataset.index ?? null) : [];
+  // Keep the open spoiler sections open across re-renders, but only while the same set of choices is on screen.
+  const detailsKey = `${route}|${wide() ? ui.group : ""}`;
+  const openDetails = keepScroll && detailsKey === lastDetailsKey ? [...view.querySelectorAll("details")].map((d) => d.open) : [];
+  // The two panes scroll on their own, so their places are kept the same way the page's is.
+  const paneScroll = keepScroll && route === lastRoute ? [".pane-list", ".pane-detail"].map((q) => view.querySelector(q)?.scrollTop ?? 0) : null;
+  view.dataset.page = page;
+  view.dataset.sub = arg ? "sub" : "";
   view.innerHTML = html;
-  view.querySelectorAll(".choice").forEach((el, i) => (el.dataset.index = String(i)));
   document.title = `${title} · Wolf's Path`;
   document.querySelectorAll(".nav a").forEach((a) => a.classList.toggle("on", a.dataset.page === (page === "entry" ? "" : page || "now")));
   if (page === "maps") arg ? mountRegionMap(arg) : mountWorld();
   if (keepScroll) {
     window.scrollTo(0, scroll);
-    openDetails.forEach((i) => i !== null && view.querySelector(`[data-index="${i}"] details`)?.setAttribute("open", ""));
+    view.querySelectorAll("details").forEach((d, i) => openDetails[i] && d.setAttribute("open", ""));
   } else {
     window.scrollTo(0, 0);
   }
+  if (paneScroll) [".pane-list", ".pane-detail"].forEach((q, i) => view.querySelector(q) && (view.querySelector(q).scrollTop = paneScroll[i]));
+  updateTop();
   lastRoute = route;
+  lastDetailsKey = detailsKey;
 }
 
 // ---------- Events (delegated, so re-rendering never loses them) ----------
@@ -638,7 +711,16 @@ document.addEventListener("change", (event) => {
 document.addEventListener("click", (event) => {
   const t = event.target.closest("button, a");
   if (!t) return;
-  if (t.dataset.back !== undefined) {
+  const paneLink = wide() && (ui.page === "story" || ui.page === "explore") && t.matches('a[href^="#/entry/"]:not([data-full])') && t.closest(".panes");
+  if (paneLink && !event.metaKey && !event.ctrlKey && !event.shiftKey && data.byId.get(decodeURIComponent(t.getAttribute("href").slice(8)))) {
+    event.preventDefault();
+    openInPane(decodeURIComponent(t.getAttribute("href").slice(8)));
+  } else if (t.dataset.group) {
+    ui.group = t.dataset.group;
+    render(true);
+    const detail = document.getElementById("detail");
+    if (detail) detail.scrollTop = 0;
+  } else if (t.dataset.back !== undefined) {
     event.preventDefault();
     if (history.length > 1) history.back();
     else location.hash = "#/explore";
@@ -684,8 +766,29 @@ document.addEventListener("input", (event) => {
     ui.query = event.target.value;
     const results = document.getElementById("results");
     if (results) results.innerHTML = exploreResults();
+  } else if (event.target.id === "global-search") {
+    // The top-bar search looks through every kind of page, so it always lands on Explore's "All" tab.
+    ui.query = event.target.value;
+    const at = parse();
+    if (at.page !== "explore" || at.arg !== "all") location.hash = "#/explore/all";
+    else {
+      const results = document.getElementById("results");
+      if (results) results.innerHTML = exploreResults();
+    }
   }
 });
+
+document.addEventListener("keydown", (event) => {
+  const box = document.getElementById("global-search");
+  if (event.key === "/" && box && wide() && !event.metaKey && !event.ctrlKey && !event.altKey && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) {
+    event.preventDefault();
+    box.focus();
+    box.select();
+  }
+});
+
+// Crossing between the phone and the wide layout redraws the page in the other shape.
+wideQuery.addEventListener("change", () => data.entries.length && render(true));
 
 function message(text) {
   const el = document.getElementById("settings-msg");

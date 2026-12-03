@@ -176,6 +176,8 @@ button { font: inherit; color: inherit; }
 .choice { padding: 12px 0; border-top: 1px solid rgba(90, 76, 52, 0.45); }
 .choice:first-child { border-top: 0; }
 .prompt { margin-bottom: 6px; }
+.outlook summary { color: #E6A49B; }
+.outlook .eyebrow { margin-top: 8px; }
 details summary { cursor: pointer; color: var(--muted); font-size: 0.9rem; padding: 4px 0; }
 details[open] summary { color: var(--gold); }
 details ul { margin: 6px 0 0; padding-left: 1.2em; color: var(--text); font-size: 0.95rem; }
@@ -236,4 +238,63 @@ a.shield:hover .plate { color: var(--gold); border-color: var(--gold); }
   .shield svg { width: 32px; height: 36px; }
   .shield .plate { font-size: 0.7rem; padding: 0 5px; }
   .shield.decorative svg { width: 20px; height: 22px; }
+}
+
+/* ---------- Wide screens: lists stay put and the page you pick opens beside them ---------- */
+.tools { display: none; }
+.groups { display: flex; flex-direction: column; gap: 6px; }
+.group {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 12px; width: 100%; text-align: left; cursor: pointer;
+  padding: 10px 12px; border: 1px solid var(--border); border-radius: 4px; background: var(--panel); font-family: var(--serif); font-size: 1.02rem;
+}
+.group:hover { border-color: var(--gold); }
+.group.on { border-color: var(--gold); color: var(--gold); background: #2A2419; }
+.empty { padding: 40px 0; text-align: center; }
+
+@media (min-width: 1000px) {
+  :root { --top-h: 55px; }
+  .top { justify-content: flex-start; gap: 22px; }
+  .brand { white-space: nowrap; flex: 0 0 auto; }
+  .nav { flex: 0 0 auto; overflow: visible; }
+  .tools { min-width: 0; }
+  .tools { display: flex; align-items: center; gap: 18px; margin-left: auto; padding-bottom: 6px; }
+  #global-search {
+    width: min(300px, 26vw); min-width: 0; flex: 0 1 auto; padding: 7px 10px; border-radius: var(--radius); border: 1px solid var(--border);
+    background: var(--panel); color: var(--text); font: inherit; font-size: 0.92rem;
+  }
+  #global-search::placeholder { color: #8A8170; }
+  .meter { min-width: 150px; font-size: 0.78rem; color: var(--muted); white-space: nowrap; }
+  .meter .bar { height: 4px; margin: 4px 0 0; }
+
+  .view { max-width: 1360px; padding: 16px 24px; }
+  .view[data-page="entry"] { max-width: 860px; }
+  .view[data-page="maps"][data-sub=""] { max-width: 1040px; }
+
+  .panes { display: grid; grid-template-columns: minmax(360px, 460px) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 18px; height: calc(100vh - var(--top-h) - 32px); min-height: 420px; }
+  .panes.narrow { grid-template-columns: 300px minmax(0, 1fr); }
+  .pane-list, .pane-detail { position: relative; overflow-y: auto; min-height: 0; scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+  .pane-list { padding-right: 8px; }
+  .pane-list .page-title { margin-top: 0; }
+  .pane-list .search { display: none; }
+  .pane-list .tabs { flex-wrap: wrap; overflow: visible; }
+  .pane-list .row { padding-left: 8px; padding-right: 8px; margin: 0 -8px; border-radius: 4px; }
+  .row.sel { background: #2A2419; box-shadow: inset 3px 0 0 var(--gold); }
+  .row.sel .row-title { color: var(--gold); }
+  .pane-detail { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px 26px 28px; }
+  .pane-detail.bare { background: none; border: 0; padding: 0 8px 0 0; }
+  .pane-detail .entry { max-width: 820px; }
+  .pane-detail .crumbs { margin-top: 0; }
+  .pane-detail .prose { background: none; border: 0; padding: 0; }
+  .pane-detail .missable, .pane-detail .build, .pane-detail .note { background: var(--panel-2); }
+  .pane-detail.bare .panel { margin: 0; }
+  .pane-detail.bare .choices { max-width: 900px; }
+
+  .cols { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }
+  .grid2 .panel { margin: 0; }
+  .map-cols { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 18px; align-items: start; }
+  .map-side { position: sticky; top: calc(var(--top-h) + 16px); max-height: calc(100vh - var(--top-h) - 32px); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+}
+@media (min-width: 1000px) and (max-width: 1199px) {
+  .meter { display: none; }
 }

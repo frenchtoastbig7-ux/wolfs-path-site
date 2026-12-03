@@ -1,6 +1,6 @@
 // Keeps the guide readable offline once it has been opened. Same-origin files only: answered from the cache at once,
 // then refreshed from the network in the background for next time.
-const CACHE = "wolfs-path-v1";
+const CACHE = "wolfs-path-v2";
 const SHELL = [
   "./",
   "index.html",
